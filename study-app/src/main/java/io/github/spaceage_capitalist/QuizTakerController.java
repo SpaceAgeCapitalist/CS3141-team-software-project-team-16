@@ -4,274 +4,423 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.RadioButton;
-import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import javafx.scene.layout.Region;
 
-/**
- * QuizTakerController
- */
 public class QuizTakerController {
-    
-    @FXML private VBox root;
-    @FXML private Label quizNameLabel;
-    @FXML private Label questionLabel;
+
+    @FXML private Label titleLabel;
     @FXML private VBox questionContainer;
-    @FXML private Button nextButton;
 
     private String spaceName;
-    private String quizName;
+    private Quiz quiz;
+
     private final List<QuestionCard> cards = new ArrayList<>();
     private int currentQuestionIndex = 0;
 
-
-   public void takeQuiz(String spaceName, Quiz quiz) {
+    /**
+     * Called by App after the quiz-taking page is loaded.
+     */
+    public void takeQuiz(String spaceName, Quiz quiz) {
         this.spaceName = spaceName;
-        this.quizName = quiz.getName();
-        quizNameLabel.setText("Quiz: " + quizName);
-        for (Question question : quiz.getQuestions()) {
-            cards.add(new QuestionCard());
+        this.quiz = quiz;
+
+        titleLabel.setText("Take Quiz: " + quiz.getName());
+
+        cards.clear();
+        questionContainer.getChildren().clear();
+        currentQuestionIndex = 0;
+
+        for (int i = 0; i < quiz.getQuestions().size(); i++) {
+            Question question = quiz.getQuestions().get(i);
+
+            QuestionCard card = new QuestionCard(question, i + 1);
+            cards.add(card);
         }
+
         showCurrentQuestion();
     }
 
+    /**
+     * Displays only the question at currentQuestionIndex.
+     */
     private void showCurrentQuestion() {
         questionContainer.getChildren().clear();
-        if (currentQuestionIndex < cards.size()) {
-            QuestionCard card = cards.get(currentQuestionIndex);
-            questionLabel.setText("Question " + (currentQuestionIndex + 1) + ":");
-            card.loadQuestion();
-            questionContainer.getChildren().add(card);
-        } else {
-            questionLabel.setText("Quiz Completed!");
-            nextButton.setDisable(true);
+
+        if (cards.isEmpty()) {
+            return;
         }
+
+        QuestionCard currentCard = cards.get(currentQuestionIndex);
+        questionContainer.getChildren().add(currentCard.getRoot());
+
+        titleLabel.setText(
+            "Take Quiz: " + quiz.getName()
+            + "  (" + (currentQuestionIndex + 1)
+            + " of " + cards.size() + ")"
+        );
     }
 
     @FXML
-    private void handleNextButton() {
-        if (currentQuestionIndex < cards.size()) {
-            QuestionCard card = cards.get(currentQuestionIndex);
-            card.saveAnswer();
-            currentQuestionIndex++;
-            showCurrentQuestion();
-        }
-    }
-
-    @FXML 
-    private void saveProgress() {
-        // Save the user's answers to the quiz
-        Quiz quiz = new Quiz(quizName);
-        for (QuestionCard card : cards) {
-            quiz.addQuestion(card.getQuestion());
-        }
-        // Here you would implement saving the quiz progress to a file or database
-       try{
-            SpaceStorage.saveQuiz(spaceName, quiz);
-        } catch (Exception e) {
-            Dialogs.error("Error saving quiz progress: " + e.getMessage());
-       }
-    }
-    @FXML
-    private void cancel() {
-
-        try {
-            App.showSpace(spaceName);
-        } catch (IOException ex) {
-            Dialogs.error("Could not return to the study space: " + ex.getMessage());
-        }
-    }
-
-    @FXML 
-    private void submitQuiz() {
-        // Save the user's answers to the quiz
-        Quiz quiz = new Quiz(quizName);
-        for (QuestionCard card : cards) {
-            card.saveAnswer();
-            quiz.addQuestion(card.getQuestion());
-        }
-        // Here you would implement saving the completed quiz to a file or database
-        try {
-            SpaceStorage.saveQuiz(spaceName, quiz);
-            Dialogs.info("Quiz submitted successfully!");
-            App.showSpace(spaceName);
-        } catch (Exception e) {
-            Dialogs.error("Error submitting quiz: " + e.getMessage());
-        }
-    }
-
-    @FXML 
-    private void previousQuestion() {
-        if (currentQuestionIndex > 0) {
-            currentQuestionIndex--;
-            showCurrentQuestion();
-        }
-    }
-    @FXML 
     private void nextQuestion() {
         if (currentQuestionIndex < cards.size() - 1) {
             currentQuestionIndex++;
             showCurrentQuestion();
         }
     }
-    @FXML 
-    private void showFlashcards() {
-        Dialogs.info("Flashcards feature is not yet implemented.");
+
+    @FXML
+    private void previousQuestion() {
+        if (currentQuestionIndex > 0) {
+            currentQuestionIndex--;
+            showCurrentQuestion();
+        }
     }
 
-    private class QuestionCard extends VBox {
-        final VBox root = new VBox(8);
-        private final Label heading = new Label();
-        private final TextArea questionText = new TextArea();
-        private final ComboBox<Question.Type> typeBox = new ComboBox<>(FXCollections.observableArrayList(Question.Type.values()));
-        private final VBox answerArea = new VBox(6);
+    /**
+     * Marks questions as answered in the current in-memory quiz.
+     * This does not write progress to disk.
+     */
+    @FXML
+    private void saveProgress() {
+        int answeredCount = 0;
 
-        // Multiple choice: four choices, a radio button marks the correct one
-        private final ToggleGroup mcGroup = new ToggleGroup();
-        private final RadioButton[] optionRadios = new RadioButton[4];
-        private final TextField[] optionFields = new TextField[4];
-        private final VBox mcBox = new VBox(6);
+        for (int i = 0; i < cards.size(); i++) {
+            QuestionCard card = cards.get(i);
+
+            boolean answered = card.hasAnswer();
+            card.getQuestion().setAnswered(answered);
+
+            if (answered) {
+                answeredCount++;
+            }
+        }
+
+        Dialogs.info(
+            "Progress recorded for this session.\n"
+            + answeredCount + " of " + cards.size()
+            + " questions answered.\n\n"
+            + "Your responses will not be retained after closing the application."
+        );
+    }
+
+    /**
+     * Grades all questions and displays the result.
+     */
+    @FXML
+    private void submitQuiz() {
+        if (cards.isEmpty()) {
+            Dialogs.error("There are no questions to submit.");
+            return;
+        }
+
+        int answeredCount = 0;
+
+        for (QuestionCard card : cards) {
+            if (card.hasAnswer()) {
+                answeredCount++;
+            }
+        }
+
+        if (answeredCount < cards.size()) {
+            boolean submitAnyway = Dialogs.confirm(
+                "You have answered " + answeredCount
+                + " out of " + cards.size()
+                + " questions.\n\nSubmit anyway?"
+            );
+
+            if (!submitAnyway) {
+                return;
+            }
+        }
+
+        int correctCount = 0;
+
+        for (QuestionCard card : cards) {
+            boolean answered = card.hasAnswer();
+
+            card.getQuestion().setAnswered(answered);
+
+            if (answered && card.isCorrect()) {
+                correctCount++;
+            }
+        }
+
+        double percentage =
+            (correctCount * 100.0) / cards.size();
+
+        Dialogs.info(
+            "Quiz Complete!\n\n"
+            + "Correct answers: " + correctCount
+            + " out of " + cards.size()
+            + "\nScore: " + String.format("%.1f", percentage) + "%"
+        );
+
+        cancelWithoutConfirmation();
+    }
+
+    /**
+     * Returns to the study space after confirmation.
+     */
+    @FXML
+    private void cancel() {
+        if (!Dialogs.confirm("Are you sure you want to leave this quiz?")) {
+            return;
+        }
+
+        cancelWithoutConfirmation();
+    }
+
+    private void cancelWithoutConfirmation() {
+        try {
+            App.showSpace(spaceName);
+        } catch (IOException ex) {
+            Dialogs.error(
+                "Could not return to the study space: " + ex.getMessage()
+            );
+        }
+    }
+
+    /**
+     * Creates flashcards from each question and displays them.
+     */
+    @FXML
+    private void showFlashcards() {
+        if (quiz == null || quiz.getQuestions().isEmpty()) {
+            Dialogs.error("There are no questions to make flashcards from.");
+            return;
+        }
+
+        Flashcards flashcardSet =
+            new Flashcards(quiz.getName() + " Flashcards");
+
+        for (Question question : quiz.getQuestions()) {
+            String front = question.getText();
+            String back = getCorrectAnswer(question);
+
+            if (front != null && back != null && !back.isBlank()) {
+                flashcardSet.addCard(front, back);
+            }
+        }
+
+        if (flashcardSet.getCardCount() == 0) {
+            Dialogs.error("No flashcards could be generated.");
+            return;
+        }
+
+        StringBuilder message = new StringBuilder();
+
+        for (int i = 0; i < flashcardSet.getCardCount(); i++) {
+            Flashcards.Card card = flashcardSet.getCard(i);
+
+            message.append("Card ")
+                   .append(i + 1)
+                   .append("\n");
+
+            message.append("Front: ")
+                   .append(card.getFront())
+                   .append("\n");
+
+            message.append("Back: ")
+                   .append(card.getBack())
+                   .append("\n\n");
+        }
+
+        Dialogs.info(message.toString());
+    }
+
+    /**
+     * Gets the correct answer from a Question.
+     */
+    private String getCorrectAnswer(Question question) {
+        switch (question.getType()) {
+            case MULTIPLE_CHOICE:
+                int index = question.getCorrectIndex();
+
+                if (index >= 0 && index < question.getOptions().size()) {
+                    return question.getOptions().get(index);
+                }
+                return "";
+
+            case TRUE_FALSE:
+                return question.getCorrectIndex() == 0
+                    ? "True" : "False";
+
+            case SHORT_ANSWER:
+                return question.getAnswer();
+
+            default:
+                return "";
+        }
+    }
+
+    /**
+     * Represents one question and the controls used to answer it.
+     */
+    private class QuestionCard {
+
+        private final Question question;
+        private final VBox root = new VBox(12);
+
+        private final Label heading = new Label();
+        private final Label questionText = new Label();
+
+        // Multiple choice
+        private final ToggleGroup multipleChoiceGroup = new ToggleGroup();
+        private final List<RadioButton> optionButtons = new ArrayList<>();
 
         // True / False
-        private final ToggleGroup tfGroup = new ToggleGroup();
-        private final RadioButton trueButton = new RadioButton("True");
-        private final RadioButton falseButton = new RadioButton("False");
-        private final VBox tfBox = new VBox(6);
+        private final ToggleGroup trueFalseGroup = new ToggleGroup();
+        private RadioButton trueButton;
+        private RadioButton falseButton;
 
         // Short answer
         private final TextField shortAnswerField = new TextField();
-        private final VBox saBox = new VBox(6);
 
-        QuestionCard(){
-             heading.setStyle("-fx-font-weight: bold;");
+        QuestionCard(Question question, int number) {
+            this.question = question;
 
-            
-            Button saveButton = new Button("Save Progress");
-            saveButton.setOnAction(e -> saveProgress());
-            Region spacer = new Region();
-            HBox.setHgrow(spacer, Priority.ALWAYS);
-            HBox header = new HBox(10, heading, spacer, saveButton);
-            header.setAlignment(Pos.CENTER_LEFT);
+            heading.setText("Question " + number);
+            heading.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
 
-
-        }
-
-        void loadQuestion() {
-            Question question = getQuestion();
-            heading.setText("Question " + (currentQuestionIndex + 1) + ":");
             questionText.setText(question.getText());
-            typeBox.setValue(question.getType());
-            answerArea.getChildren().clear();
+            questionText.setWrapText(true);
+            questionText.setStyle("-fx-font-size: 16px;");
+
+            root.setPadding(new Insets(15));
+            root.setAlignment(Pos.TOP_LEFT);
+
+            root.getChildren().addAll(heading, questionText);
+
             switch (question.getType()) {
                 case MULTIPLE_CHOICE:
-                    loadMultipleChoice(question);
+                    displayMultipleChoice();
                     break;
+
                 case TRUE_FALSE:
-                    loadTrueFalse(question);
+                    displayTrueFalse();
                     break;
+
                 case SHORT_ANSWER:
-                    loadShortAnswer(question);
+                    displayShortAnswer();
                     break;
             }
         }
 
-        void loadMultipleChoice(Question question) {
-            mcBox.getChildren().clear();
-            for (int i = 0; i < 4; i++) {
-                if (optionRadios[i] == null) {
-                    optionRadios[i] = new RadioButton();
-                    optionRadios[i].setToggleGroup(mcGroup);
-                }
-                if (optionFields[i] == null) {
-                    optionFields[i] = new TextField();
-                }
-                if (i < question.getOptions().size()) {
-                    optionFields[i].setText(question.getOptions().get(i));
-                    optionRadios[i].setSelected(i == question.getCorrectIndex());
-                } else {
-                    optionFields[i].setText("");
-                    optionRadios[i].setSelected(false);
-                }
-                HBox optionRow = new HBox(6, optionRadios[i], optionFields[i]);
-                mcBox.getChildren().add(optionRow);
+        private void displayMultipleChoice() {
+            VBox choices = new VBox(10);
+
+            for (String option : question.getOptions()) {
+                RadioButton button = new RadioButton(option);
+
+                button.setToggleGroup(multipleChoiceGroup);
+                button.setWrapText(true);
+
+                optionButtons.add(button);
+                choices.getChildren().add(button);
             }
-            answerArea.getChildren().add(mcBox);
+
+            root.getChildren().add(choices);
         }
-        void loadTrueFalse(Question question) {
-            tfBox.getChildren().clear();
-            trueButton.setToggleGroup(tfGroup);
-            falseButton.setToggleGroup(tfGroup);
-            if (question.getCorrectIndex() == 0) {
-                trueButton.setSelected(true);
-            } else if (question.getCorrectIndex() == 1) {
-                falseButton.setSelected(true);
-            }
-            tfBox.getChildren().addAll(trueButton, falseButton);
-            answerArea.getChildren().add(tfBox);
+
+        private void displayTrueFalse() {
+            trueButton = new RadioButton("True");
+            falseButton = new RadioButton("False");
+
+            trueButton.setToggleGroup(trueFalseGroup);
+            falseButton.setToggleGroup(trueFalseGroup);
+
+            HBox choices = new HBox(20, trueButton, falseButton);
+            choices.setAlignment(Pos.CENTER_LEFT);
+
+            root.getChildren().add(choices);
         }
-        void loadShortAnswer(Question question) {
-            saBox.getChildren().clear();
-            shortAnswerField.setText(question.getAnswer());
-            saBox.getChildren().add(shortAnswerField);
-            answerArea.getChildren().add(saBox);
+
+        private void displayShortAnswer() {
+            shortAnswerField.setPromptText("Enter your answer");
+            shortAnswerField.setMaxWidth(Double.MAX_VALUE);
+
+            root.getChildren().add(shortAnswerField);
         }
+
+        /**
+         * Returns the root layout for this question.
+         */
+        VBox getRoot() {
+            return root;
+        }
+
         Question getQuestion() {
-            Question question = new Question();
-            question.setText(questionText.getText());
-            question.setType(typeBox.getValue());
+            return question;
+        }
+
+        /**
+         * Checks whether the student has entered an answer.
+         */
+        boolean hasAnswer() {
             switch (question.getType()) {
                 case MULTIPLE_CHOICE:
-                    List<String> options = new ArrayList<>();
-                    for (int i = 0; i < 4; i++) {
-                        String optionText = optionFields[i].getText();
-                        if (!optionText.isBlank()) {
-                            options.add(optionText);
-                        }
-                    }
-                    question.setOptions(options);
+                    return multipleChoiceGroup.getSelectedToggle() != null;
+
+                case TRUE_FALSE:
+                    return trueFalseGroup.getSelectedToggle() != null;
+
+                case SHORT_ANSWER:
+                    return !shortAnswerField.getText().trim().isEmpty();
+
+                default:
+                    return false;
+            }
+        }
+
+        /**
+         * Checks the student's answer against the correct answer.
+         */
+        boolean isCorrect() {
+            switch (question.getType()) {
+                case MULTIPLE_CHOICE:
                     int selectedIndex = -1;
-                    for (int i = 0; i < optionRadios.length; i++) {
-                        if (optionRadios[i].isSelected()) {
+
+                    for (int i = 0; i < optionButtons.size(); i++) {
+                        if (optionButtons.get(i).isSelected()) {
                             selectedIndex = i;
                             break;
                         }
                     }
-                    question.setCorrectIndex(selectedIndex);
-                    break;
+
+                    return selectedIndex == question.getCorrectIndex();
+
                 case TRUE_FALSE:
+                    int selectedAnswer = -1;
+
                     if (trueButton.isSelected()) {
-                        question.setCorrectIndex(0);
+                        selectedAnswer = 0;
                     } else if (falseButton.isSelected()) {
-                        question.setCorrectIndex(1);
-                    } else {
-                        question.setCorrectIndex(-1); // No selection
+                        selectedAnswer = 1;
                     }
-                    break;
+
+                    return selectedAnswer == question.getCorrectIndex();
+
                 case SHORT_ANSWER:
-                    question.setAnswer(shortAnswerField.getText());
-                    break;
+                    String studentAnswer =
+                        shortAnswerField.getText().trim();
+
+                    String correctAnswer =
+                        question.getAnswer().trim();
+
+                    return studentAnswer.equalsIgnoreCase(correctAnswer);
+
+                default:
+                    return false;
             }
-            return question;
         }
-        void saveAnswer() {
-            Question question = getQuestion();
-            cards.set(currentQuestionIndex, this);
-        }
-        
     }
-
-
-
 }
 
