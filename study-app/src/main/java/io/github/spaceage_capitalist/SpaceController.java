@@ -214,7 +214,7 @@ public class SpaceController {
     }
     private void editQuiz(Path file) {
         try {
-            Quiz quiz = SpaceStorage.loadQuiz(file);
+            Quiz quiz = SpaceStorage.loadQuiz(spaceName, SpaceStorage.quizName(file));
             App.showQuizEditor(spaceName, quiz);
         } catch (IOException ex) {
             Dialogs.error("Could not open quiz for editing: " + ex.getMessage());
@@ -242,9 +242,10 @@ public class SpaceController {
     private void openFile(Path file) {
         if (SpaceStorage.isQuizFile(file)) {
             try {
-                Quiz quiz = SpaceStorage.loadQuiz(file);
+                Quiz quiz = SpaceStorage.loadQuiz(spaceName, SpaceStorage.quizName(file));
                 App.showQuizTaker(spaceName, quiz);
             } catch (IOException ex) {
+                ex.printStackTrace();
                 Dialogs.error("Could not read quiz: " + ex.getMessage());
             }
             return;

@@ -20,8 +20,6 @@ import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Map;
 import java.io.OutputStream;
-import java.nio.file.StandardCopyOption;
-import java.util.Properties;
 import java.io.InputStream;
 import java.util.ArrayList;
 
@@ -431,11 +429,17 @@ public class SpaceStorage {
         Files.move(temp, dest, StandardCopyOption.REPLACE_EXISTING);
     }
 
-    public static Quiz loadQuiz(Path file) throws IOException {
+    public static Quiz loadQuiz(String space, String quizName) throws IOException {
+        Path file = ROOT.resolve(space).resolve(quizName.trim() + QUIZ_EXTENSION);
+        if (!Files.exists(file)) {
+            throw new IOException("Quiz not found: " + quizName);
+        }
         Properties p = new Properties();
         try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             p.load(r);
         }
-        return Quiz.fromProperties(quizName(file), p);
+        return Quiz.fromProperties(quizName, p);
     }
+
+   
 }
