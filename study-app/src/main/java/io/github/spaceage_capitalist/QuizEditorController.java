@@ -3,6 +3,7 @@ package io.github.spaceage_capitalist;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -19,9 +20,11 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 
 /** The page where the user fills in a new quiz's questions and answers. */
-public class QuizEditorController {
+public class QuizEditorController implements TabController {
 
     @FXML private Label titleLabel;
     @FXML private VBox questionContainer;
@@ -30,27 +33,51 @@ public class QuizEditorController {
     private String quizName;
     private boolean editing = false;
     private final List<QuestionCard> cards = new ArrayList<>();
+    private TabPane tabPane;
+    private Tab tab;
+    private String baseTabTitle;
+    private Consumer<TabController> onClosedCallback;
+    private Runnable onSavedCallback;
+    private boolean saved = false;
+    private boolean suppressChangeTracking = false;
 
-    /** Called by App right after this page loads. */
+    void setTabContext(TabPane tabPane, Tab tab,
+            Consumer<TabController> onClosedCallback, Runnable onSavedCallback) {
+        this.tabPane = tabPane;
+        this.tab = tab;
+        this.baseTabTitle = tab.getText();
+        this.onClosedCallback = onClosedCallback;
+        this.onSavedCallback = onSavedCallback;
+        updateTabTitle();
+    }
+
+    /** Called by SpaceController right after the editor tab loads. */
     void setQuiz(String spaceName, String quizName) {
         this.spaceName = spaceName;
         this.quizName = quizName;
         titleLabel.setText("New Quiz: " + quizName);
+        suppressChangeTracking = true;
         addQuestion(); // start with one blank question as the pre-made layout
+        suppressChangeTracking = false;
+        updateTabTitle();
     }
-    /** Called by App instead of setQuiz when editing a saved quiz. */
+    /** Called instead of setQuiz when editing a saved quiz. */
     void editQuiz(String spaceName, Quiz quiz) {
         this.spaceName = spaceName;
         this.quizName = quiz.getName();
         this.editing = true;
+        this.saved = true;
         titleLabel.setText("Edit Quiz: " + quizName);
+        suppressChangeTracking = true;
         for (Question q : quiz.getQuestions()) {
             QuestionCard card = new QuestionCard();
             card.load(q);
             cards.add(card);
             questionContainer.getChildren().add(card.root);
         }
+        suppressChangeTracking = false;
         renumber();
+        updateTabTitle();
     }
 
     @FXML
@@ -59,12 +86,28 @@ public class QuizEditorController {
         cards.add(card);
         questionContainer.getChildren().add(card.root);
         renumber();
+        markUnsaved();
     }
 
     private void removeCard(QuestionCard card) {
         cards.remove(card);
         questionContainer.getChildren().remove(card.root);
         renumber();
+        markUnsaved();
+    }
+
+    private void markUnsaved() {
+        if (suppressChangeTracking) {
+            return;
+        }
+        saved = false;
+        updateTabTitle();
+    }
+
+    private void updateTabTitle() {
+        if (tab != null) {
+            tab.setText(baseTabTitle + (saved ? "" : "*"));
+        }
     }
 
     private void renumber() {
@@ -99,7 +142,10 @@ public class QuizEditorController {
                 Dialogs.error("A quiz named \"" + quizName + "\" already exists in this study space.");
                 return;
             }
-            App.showSpace(spaceName);
+            saved = true;
+            updateTabTitle();
+            onSavedCallback.run();
+            closeTab();
         } catch (IOException ex) {
             Dialogs.error("Could not save quiz: " + ex.getMessage());
         }
@@ -107,12 +153,44 @@ public class QuizEditorController {
 
     @FXML
     private void cancel() {
-        if (!Dialogs.confirm(editing ? "Discard your changes?" : "Discard this quiz? Nothing will be saved.")) return;
-        try {
-            App.showSpace(spaceName);
-        } catch (IOException ex) {
-            Dialogs.error("Could not return to the study space: " + ex.getMessage());
+        closeTabRequest();
+    }
+
+    @Override
+    public String getTitle() {
+        return tab.getText();
+    }
+
+    @Override
+    public void focusTab() {
+        tabPane.getSelectionModel().select(tab);
+    }
+
+    @Override
+    public void closeTab() {
+        tabPane.getTabs().remove(tab);
+        tabPane.getSelectionModel().select(0);
+        onClosedCallback.accept(this);
+    }
+
+    @Override
+    public boolean closeTabRequest() {
+        if (!getCloseConsent()) {
+            return false;
         }
+        closeTab();
+        return true;
+    }
+
+    @Override
+    public boolean getCloseConsent() {
+        if (saved) {
+            return true;
+        }
+        focusTab();
+        return Dialogs.confirm(editing
+                ? "Discard your changes?"
+                : "Discard this quiz? Nothing will be saved.");
     }
 
     /** One question's editing controls. Builds a Question from them with toQuestion(). */
@@ -178,7 +256,23 @@ public class QuizEditorController {
             shortAnswerField.setPromptText("Correct answer");
             saBox.getChildren().addAll(new Label("Type the correct answer."), shortAnswerField);
 
-            typeBox.valueProperty().addListener((obs, oldType, newType) -> showAnswerArea());
+            questionText.textProperty().addListener((obs, oldText, newText) -> markUnsaved());
+            typeBox.valueProperty().addListener((obs, oldType, newType) -> {
+                showAnswerArea();
+                markUnsaved();
+            });
+            for (int i = 0; i < optionFields.length; i++) {
+                optionFields[i].textProperty().addListener(
+                        (obs, oldText, newText) -> markUnsaved());
+                optionRadios[i].selectedProperty().addListener(
+                        (obs, wasSelected, isSelected) -> markUnsaved());
+            }
+            trueButton.selectedProperty().addListener(
+                    (obs, wasSelected, isSelected) -> markUnsaved());
+            falseButton.selectedProperty().addListener(
+                    (obs, wasSelected, isSelected) -> markUnsaved());
+            shortAnswerField.textProperty().addListener(
+                    (obs, oldText, newText) -> markUnsaved());
             showAnswerArea();
 
             root.getChildren().addAll(header, questionText, typeRow, answerArea);

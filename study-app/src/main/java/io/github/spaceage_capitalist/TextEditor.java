@@ -56,8 +56,8 @@ public class TextEditor implements TabController {
             text_box.setText(content);
 
             text_box.textProperty().addListener((observable, oldText, newText) -> {
-                editorTab.setText(filePath.getFileName().toString() + "*");
                 isSaved = false;
+                updateTabTitle();
             });
         }
 
@@ -69,8 +69,8 @@ public class TextEditor implements TabController {
 
             try {
                 Files.writeString(filePath, text_box.getText(), StandardCharsets.UTF_8);
-                editorTab.setText(filePath.getFileName().toString());
                 isSaved = true;
+                updateTabTitle();
                 return true;
             } catch (IOException ex) {
                 Dialogs.error("Could not save file: " + ex.getMessage());
@@ -115,6 +115,16 @@ public class TextEditor implements TabController {
 
     public String getTitle() {
         return editorTab.getText();
+    }
+
+    public void renameFile(Path newPath) {
+        filePath = newPath;
+        updateTabTitle();
+    }
+
+    private void updateTabTitle() {
+        editorTab.setText(filePath.getFileName().toString()
+                + (controller.isSaved ? "" : "*"));
     }
 
     /** Focuses the tab */

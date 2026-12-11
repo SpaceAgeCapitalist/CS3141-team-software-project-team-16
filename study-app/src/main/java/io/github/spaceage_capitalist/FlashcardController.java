@@ -1,12 +1,14 @@
 package io.github.spaceage_capitalist;
 
 import java.io.IOException;
+import java.util.function.Consumer;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
-import javafx.stage.Stage;
 
-public class FlashcardController {
+public class FlashcardController implements TabController {
 
     @FXML
     private Label setNameLabel;
@@ -21,6 +23,23 @@ public class FlashcardController {
     private int currentIndex = 0;
     private String spaceName;
     private boolean editingExisting = false;
+    private boolean isSaved = true;
+    private boolean loadingCard = false;
+    private TabPane tabPane;
+    private Tab tab;
+    private String baseTabTitle;
+    private Consumer<TabController> onClosedCallback;
+    private Runnable onSavedCallback;
+
+    void setTabContext(TabPane tabPane, Tab tab,
+            Consumer<TabController> onClosedCallback, Runnable onSavedCallback) {
+        this.tabPane = tabPane;
+        this.tab = tab;
+        this.baseTabTitle = tab.getText();
+        this.onClosedCallback = onClosedCallback;
+        this.onSavedCallback = onSavedCallback;
+        updateTabTitle();
+    }
 
     // this gets the spacename that the set is in so that later they can be stored properly
     public void setSpaceName(String spaceName) {
@@ -30,6 +49,7 @@ public class FlashcardController {
     // sotres if the user has edited the set yet
     public void setEditingExisting(boolean editingExisting) {
         this.editingExisting = editingExisting;
+        this.isSaved = editingExisting;
     }
 
     /*
@@ -56,14 +76,18 @@ public class FlashcardController {
 
         setNameLabel.setText(this.flashcardSet.getName());
         showCurrentCard();
+        frontTextArea.textProperty().addListener((observable, oldText, newText) -> markUnsaved());
+        backTextArea.textProperty().addListener((observable, oldText, newText) -> markUnsaved());
     }
 
     // this method uses the currentIndex and retrieves the information for the current card and displayes it
     private void showCurrentCard() {
         Flashcards.Card card = flashcardSet.getCard(currentIndex);
 
+        loadingCard = true;
         frontTextArea.setText(card.getFront());
         backTextArea.setText(card.getBack());
+        loadingCard = false;
 
         cardNumberLabel.setText(
             "Card " + (currentIndex + 1)
@@ -77,6 +101,20 @@ public class FlashcardController {
 
         card.setFront(frontTextArea.getText());
         card.setBack(backTextArea.getText());
+    }
+
+    private void markUnsaved() {
+        if (loadingCard) {
+            return;
+        }
+        isSaved = false;
+        updateTabTitle();
+    }
+
+    private void updateTabTitle() {
+        if (tab != null) {
+            tab.setText(baseTabTitle + (isSaved ? "" : "*"));
+        }
     }
 
     // using the previous card button it displays the previous card in the set order
@@ -97,6 +135,7 @@ public class FlashcardController {
 
         if (currentIndex == flashcardSet.getCardCount() - 1) {
             flashcardSet.addCard("", "");
+            markUnsaved();
         }
 
         currentIndex++;
@@ -107,6 +146,7 @@ public class FlashcardController {
     @FXML 
     private void deleteCard(){
         flashcardSet.removeCard(currentIndex);
+        markUnsaved();
 
         if(flashcardSet.getCardCount() == 0){
             flashcardSet.addCard("", "");
@@ -178,13 +218,51 @@ public class FlashcardController {
                 }
             }
 
-            Stage window = (Stage) frontTextArea.getScene().getWindow();
-            window.close();
+            isSaved = true;
+            updateTabTitle();
+            onSavedCallback.run();
+            closeTab();
 
         } 
         // eerror if the method returns false
         catch (IOException ex) {
             Dialogs.error("Could not save flashcards: " + ex.getMessage());
         }
+    }
+
+    @Override
+    public String getTitle() {
+        return tab.getText();
+    }
+
+    @Override
+    public void focusTab() {
+        tabPane.getSelectionModel().select(tab);
+    }
+
+    @Override
+    public void closeTab() {
+        tabPane.getTabs().remove(tab);
+        tabPane.getSelectionModel().select(0);
+        onClosedCallback.accept(this);
+    }
+
+    @Override
+    public boolean closeTabRequest() {
+        if (!getCloseConsent()) {
+            return false;
+        }
+        closeTab();
+        return true;
+    }
+
+    @Override
+    public boolean getCloseConsent() {
+        if (isSaved) {
+            return true;
+        }
+        focusTab();
+        return Dialogs.confirm("Discard your unsaved changes to "
+                + flashcardSet.getName() + "?");
     }
 }

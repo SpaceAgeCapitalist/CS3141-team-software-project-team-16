@@ -2,6 +2,7 @@ package io.github.spaceage_capitalist;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -9,6 +10,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.RadioButton;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleGroup;
@@ -16,22 +19,26 @@ import javafx.scene.layout.VBox;
 /**
  * QuizTakerController
  */
-public class QuizTakerController {
+public class QuizTakerController implements TabController {
     
-    @FXML private VBox root;
-    @FXML private Label quizNameLabel;
     @FXML private Label questionLabel;
     @FXML private VBox questionContainer;
     @FXML private Button nextButton;
 
-    private String spaceName;
     private String quizName;
     private final List<QuestionCard> cards = new ArrayList<>();
-    private Quiz quiz;
     private int currentQuestionIndex = 0;
+    private TabPane tabPane;
+    private Tab tab;
+    private Consumer<TabController> onClosedCallback;
 
-    public void takeQuiz(String spaceName, Quiz quiz) {
-        this.spaceName = spaceName;
+    void setTabContext(TabPane tabPane, Tab tab, Consumer<TabController> onClosedCallback) {
+        this.tabPane = tabPane;
+        this.tab = tab;
+        this.onClosedCallback = onClosedCallback;
+    }
+
+    public void takeQuiz(Quiz quiz) {
         this.quizName = quiz.getName();
         questionLabel.setText("Take Quiz: " + quizName);
         for (Question q : quiz.getQuestions()) {
@@ -40,11 +47,13 @@ public class QuizTakerController {
             cards.add(card);
             questionContainer.getChildren().add(card.root);
         }
+        showQuestion();
     }
 
     private void showQuestion() {
         for (int i = 0; i < cards.size(); i++) {
             cards.get(i).root.setVisible(i == currentQuestionIndex);
+            cards.get(i).root.setManaged(i == currentQuestionIndex);
         }
         nextButton.setDisable(currentQuestionIndex >= cards.size() - 1);
     }    
@@ -52,8 +61,38 @@ public class QuizTakerController {
 
     @FXML
     private void handleNextButton() {
-        currentQuestionIndex++;
-        showQuestion();
+        if (currentQuestionIndex < cards.size() - 1) {
+            currentQuestionIndex++;
+            showQuestion();
+        }
+    }
+
+    @Override
+    public String getTitle() {
+        return tab.getText();
+    }
+
+    @Override
+    public void focusTab() {
+        tabPane.getSelectionModel().select(tab);
+    }
+
+    @Override
+    public void closeTab() {
+        tabPane.getTabs().remove(tab);
+        tabPane.getSelectionModel().select(0);
+        onClosedCallback.accept(this);
+    }
+
+    @Override
+    public boolean closeTabRequest() {
+        closeTab();
+        return true;
+    }
+
+    @Override
+    public boolean getCloseConsent() {
+        return true;
     }
     
     public class QuestionCard {

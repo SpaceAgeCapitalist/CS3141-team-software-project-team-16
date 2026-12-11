@@ -12,6 +12,7 @@ import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -104,6 +105,32 @@ public class SpaceStorage {
         if (Files.exists(dest)) return false;
         Files.createFile(dest);
         return true;
+    }
+
+    /** Renames a text file in place, preserving its extension. Returns false if the destination exists. */
+    public static boolean renameTextFile(Path file, String name) throws IOException {
+        String trimmedName = name.trim();
+        if (!isValidName(trimmedName)) {
+            throw new IllegalArgumentException("Invalid text file name.");
+        }
+
+        String fileName = file.getFileName().toString();
+        if (!fileName.toLowerCase(Locale.ROOT).endsWith(".txt")) {
+            throw new IllegalArgumentException("Only text files can be renamed this way.");
+        }
+
+        String extension = fileName.substring(fileName.length() - 4);
+        Path destination = file.resolveSibling(trimmedName + extension);
+        if (destination.equals(file)) {
+            return true;
+        }
+
+        try {
+            Files.move(file, destination);
+            return true;
+        } catch (FileAlreadyExistsException ex) {
+            return false;
+        }
     }
 
     public static void deleteFile(Path file) throws IOException {
