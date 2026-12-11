@@ -22,6 +22,7 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.fxml.FXMLLoader;
@@ -40,6 +41,7 @@ public class SpaceController {
     @FXML private VBox sidePanel;
     @FXML private TabPane tabPane;
     @FXML private Tab spaceTab;
+    @FXML private VBox favoritesContainer;
 
     private String spaceName;
     private ContextMenu openMenu; // the right-click menu currently on screen, if any
@@ -133,6 +135,7 @@ public class SpaceController {
         this.spaceName = name;
         titleLabel.setText(name);
         refresh();
+        refreshFavorites();
     }
 
     @FXML
@@ -370,6 +373,20 @@ public class SpaceController {
                     edit.setOnAction(e -> editQuiz(file));
                     menu.getItems().add(edit);
                 }
+
+                Favorites.Item item = new Favorites.Item(
+                        "FILE",
+                        spaceName,
+                        file.getFileName().toString()
+                );
+                MenuItem favorite = new MenuItem("Add to Favorites");
+                favorite.setOnAction(e -> toggleFavorite(item));
+                menu.setOnShowing(e -> updateFavoriteMenuText(
+                        favorite, item
+                ));
+                menu.getItems().add(favorite);
+               
+
                 MenuItem rename = new MenuItem("Rename");    //Rename addition
                 rename.setOnAction(e -> renameFile(file));
                 menu.getItems().add(rename);
@@ -399,6 +416,17 @@ public class SpaceController {
                 });
 
                 ContextMenu menu = new ContextMenu();
+
+                Favorites.Item item = new Favorites.Item(
+                        "Flashcards", spaceName, set.getName()
+                );
+                MenuItem favorite = new MenuItem("Add to Favorites");
+                favorite.setOnAction(e -> toggleFavorite(item));
+                menu.setOnShowing(e -> updateFavoriteMenuText(
+                        favorite, item
+                ));
+                menu.getItems().add(favorite);
+
                 MenuItem rename = new MenuItem("Rename");     //rename addition
                 rename.setOnAction(e -> renameFlashcardSet(set.getName()));
                 menu.getItems().add(rename);
@@ -479,6 +507,81 @@ public class SpaceController {
         editorWindow.show();
     }
 
+    private void updateFavoriteMenuText(
+            MenuItem favorite, Favorites.Item item
+    ) {
+        try {
+            favorite.setText(Favorites.contains(item)
+                    ? "Remove from Favorites"
+                    : "Add to Favorites");
+        } catch (IOException ex) {
+            Dialogs.error("Could not check favorite: " + ex.getMessage());
+        }
+    }
+   
+    private void toggleFavorite(Favorites.Item item) {
+        try {
+            if (Favorites.contains(item)) {
+                Favorites.remove(item);
+            } else {
+                Favorites.add(item);
+            }
+            refreshFavorites();
+        } catch (IOException ex) {
+            Dialogs.error("Could not update favorite: " + ex.getMessage());
+        }
+    }
+    
+    private void refreshFavorites() {
+        favoritesContainer.getChildren().clear();
+
+        try {
+            for (Favorites.Item item : Favorites.list()) {
+                Button button = new Button(item.label());
+                button.setMaxWidth(Double.MAX_VALUE);
+
+                button.setOnAction(e -> {
+                    try {
+                        App.openFavorite(item);
+                    } catch (IOException ex) {
+                        Dialogs.error(
+                                "Could not open favorite: "
+                                + ex.getMessage()
+                        );
+                    }
+                });
+
+                favoritesContainer.getChildren().add(button);
+            }
+        } catch (IOException ex) {
+            Dialogs.error(
+                    "Could not load favorites: " + ex.getMessage()
+            );
+        }
+    }
+    
+    void openFavorite(Favorites.Item item) throws IOException {
+        if (item.type.equals("FILE")) {
+            Path file = SpaceStorage.listFiles(spaceName).stream()
+                    .filter(p -> p.getFileName().toString()
+                            .equals(item.name))
+                    .findFirst()
+                    .orElseThrow(() -> new IOException(
+                            "This file no longer exists."
+                    ));
+            openFile(file);
+        } else if (item.type.equals("Flashcards")) {
+            Flashcards set =
+                    SpaceStorage.listFlashcardSets(spaceName).stream()
+                    .filter(s -> s.getName().equals(item.name))
+                    .findFirst()
+                    .orElseThrow(() -> new IOException(
+                            "This flashcard set no longer exists."
+                    ));
+            openFlashcardEditor(set, true);
+        }
+    }
+    
     public Tab getSpaceTab() {
         return spaceTab;
     }

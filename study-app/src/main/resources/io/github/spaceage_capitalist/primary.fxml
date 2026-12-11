@@ -9,6 +9,7 @@
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.control.TitledPane?>
 
 <BorderPane fx:id="root" xmlns="http://javafx.com/javafx/13" xmlns:fx="http://javafx.com/fxml/1" fx:controller="io.github.spaceage_capitalist.PrimaryController">
 
@@ -63,6 +64,13 @@
          <Button text="Create StudySpace"
                maxWidth="Infinity"
                onAction="#createSpace" />
+
+         <!-- favorites menu -->
+         <TitledPane text="Favorites" expanded="false" maxWidth="Infinity">
+            <content>
+               <VBox fx:id="favoritesContainer" spacing="5.0" minHeight="30.0" />
+            </content>
+         </TitledPane>
 
          <Region VBox.vgrow="ALWAYS" />
 

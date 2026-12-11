@@ -27,15 +27,24 @@ public class App extends Application {
         stage.setTitle(title);
     }
 
-    static void showSpace(String name) throws IOException {
+    static SpaceController showSpace(String name) throws IOException {
         FXMLLoader loader = new FXMLLoader(App.class.getResource("space.fxml"));
         Parent root = loader.load();
         SpaceController controller = loader.getController();
         controller.setSpace(name);
         scene.setRoot(root);
         stage.setTitle(name);
+        return controller;
     }
 
+    static void openFavorite(Favorites.Item item) throws IOException {
+        SpaceController controller = showSpace(item.space);
+
+        if (!item.type.equals("SPACE")) {
+            controller.openFavorite(item);
+        }
+    }
+    
     static void showQuizEditor(String spaceName, String quizName) throws IOException {
         FXMLLoader loader = new FXMLLoader(App.class.getResource("quiz_editor.fxml"));
         Parent root = loader.load();

@@ -14,7 +14,7 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.Node;
-import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.HBox;
 
 public class PrimaryController {
 
@@ -24,6 +24,7 @@ public class PrimaryController {
     private ContextMenu openMenu;
     @FXML private JFXHamburger haml;
     @FXML private VBox sidePanel;
+    @FXML private VBox favoritesContainer;
 
     @FXML
     private void initialize() {
@@ -51,8 +52,9 @@ public class PrimaryController {
             transition.setRate(opening ? 1 : -1);
             transition.play();
         });
-
+        refreshFavorites();
         refresh();
+
     }
 
     //helper methods for above code blocks
@@ -144,7 +146,18 @@ public class PrimaryController {
                 rename.setOnAction(e -> renameSpace(name));
                 MenuItem delete = new MenuItem("Delete");
                 delete.setOnAction(e -> deleteSpace(name));
-                menu.getItems().addAll(rename, delete);
+
+                Favorites.Item item =
+                        new Favorites.Item("SPACE", name, "");
+
+                MenuItem favorite = new MenuItem("Add to Favorites");
+                favorite.setOnAction(e -> toggleFavorite(item));
+
+                menu.setOnShowing(e -> updateFavoriteMenuText(
+                        favorite, item
+                ));
+
+                menu.getItems().addAll(favorite, rename, delete);
                 b.setOnContextMenuRequested(e -> {
                     showMenu(menu, b, e.getScreenX(), e.getScreenY());
                     e.consume();
@@ -156,4 +169,57 @@ public class PrimaryController {
             Dialogs.error("Could not load study spaces: " + ex.getMessage());
         }
     }
+
+    private void updateFavoriteMenuText(
+            MenuItem favorite, Favorites.Item item
+    ) {
+        try {
+            favorite.setText(Favorites.contains(item)
+                    ? "Remove from Favorites"
+                    : "Add to Favorites");
+        } catch (IOException ex) {
+            Dialogs.error("Could not check favorite: " + ex.getMessage());
+        }
+    }
+    
+    private void toggleFavorite(Favorites.Item item) {
+        try {
+            if (Favorites.contains(item)) {
+                Favorites.remove(item);
+            } else {
+                Favorites.add(item);
+            }
+            refreshFavorites();
+        } catch (IOException ex) {
+            Dialogs.error("Could not update favorite: " + ex.getMessage());
+        }
+    }
+    
+    private void refreshFavorites() {
+        favoritesContainer.getChildren().clear();
+
+        try {
+            for (Favorites.Item item : Favorites.list()) {
+                Button button = new Button(item.label());
+                button.setMaxWidth(Double.MAX_VALUE);
+
+                button.setOnAction(e -> {
+                    try {
+                        App.openFavorite(item);
+                    } catch (IOException ex) {
+                        Dialogs.error(
+                                "Could not open favorite: " + ex.getMessage()
+                        );
+                    }
+                });
+
+                favoritesContainer.getChildren().add(button);
+            }
+        } catch (IOException ex) {
+            Dialogs.error("Could not load favorites: " + ex.getMessage());
+        }
+    }
+   
 }
+
+
