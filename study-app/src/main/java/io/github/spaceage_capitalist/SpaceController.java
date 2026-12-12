@@ -31,7 +31,7 @@ import javafx.stage.Stage;
 import javafx.scene.Node;
 import javafx.scene.input.MouseEvent;
 
-public class SpaceController {
+public class SpaceController { 
 
     @FXML private BorderPane root;
     @FXML private Label titleLabel;
@@ -74,6 +74,9 @@ public class SpaceController {
             e.consume();
         });
 
+        // Any click on the page closes an open right-click menu
+        root.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> hideMenu());
+
         //hameburger
         HamburgerSlideCloseTransition transition = new HamburgerSlideCloseTransition(haml);
         transition.setRate(-1);
@@ -110,8 +113,6 @@ public class SpaceController {
             }
         });
 
-        // Any click on the page closes an open right-click menu so it doesn't stay on page
-        root.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> hideMenu());
     }
 
     //helper methods for the root.setOnContextMenu.... block above
