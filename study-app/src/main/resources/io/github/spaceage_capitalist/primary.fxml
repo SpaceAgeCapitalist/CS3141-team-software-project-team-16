@@ -55,7 +55,7 @@
             spacing="10.0"
             visible="false"
             managed="false"
-            style="-fx-background-color: #e6e3e3;">
+            styleClass="side-panel"> <!--changed for UI update -->
          <padding>
             <Insets top="15.0" right="10.0"
                   bottom="15.0" left="10.0" />
@@ -64,15 +64,15 @@
          <Button text="Create StudySpace"
                maxWidth="Infinity"
                onAction="#createSpace" />
-
-         <!-- favorites menu -->
-         <TitledPane text="Favorites" expanded="false" maxWidth="Infinity">
-            <content>
-               <VBox fx:id="favoritesContainer" spacing="5.0" minHeight="30.0" />
-            </content>
-         </TitledPane>
-
+         
          <Region VBox.vgrow="ALWAYS" />
+
+         <!--New for UI update-->
+         <Button fx:id="themeButton"
+               text="Switch to Dark"
+               maxWidth="Infinity"
+               onAction="#toggleTheme" />
+         
 
          <Button text="Close App"
                maxWidth="Infinity"

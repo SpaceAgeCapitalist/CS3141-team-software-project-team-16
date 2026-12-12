@@ -28,6 +28,17 @@ package "Study App" {
   note "Integrations allow the app\nto interpret different kinds of files.\nAdding an integration tells\nthe app what external app to use to\nview and/or edit a type of file." as note_integration
   note_integration .. add_integration
   note_integration .. remove_integration
+  
+  package "Hamburger"{
+  
+     usecase (Create space 2) as create_space2
+     usecase (Close app) as close_app
+
+     user -- create_space2
+     user -- close_app
+
+  }
+
 
   package "Study Space" {
     usecase (Add file) as add_file
@@ -41,6 +52,14 @@ package "Study App" {
       add_file <|-- (create_file)
         usecase (Create CardDeck) as create_carddeck
         create_file <|-- (create_carddeck)
+    
+    usecase (Rename file) as rename_file
+    usecase (Rename Flashcard) as rename_flashcard
+    usecase (Rename Quiz) as rename_quiz
+    
+    user -- rename_file
+    user -- rename_flashcard
+    user -- rename_quiz
 
     usecase (View file) as view_file
 
@@ -59,6 +78,27 @@ package "Study App" {
 
     usecase (Take quiz) as take_quiz
     take_quiz .> select_file: include
+    
+     package "Hamburger Space"{
+  
+     usecase (Create space 3) as create_space3
+     usecase (Close app 2) as close_app2
+     usecase (Home) as home
+
+     user -- home
+     user -- create_space3
+     user -- close_app2
+
+  }
+    package "Tabs"{
+
+      usecase (Close Tab) as close_tab
+      usecase (Focus Tab) as focus_tab
+
+      user -- close_tab
+      user -- focus_tab
+
+}
 
     package "Flash card editor" {
       usecase (Create card) as create_card
@@ -93,10 +133,16 @@ package "Study App" {
       usecase (View Answer) as view_quiz_answer
 
       usecase (Skip Question) as skip_quiz_question
+      
+      usecase (Previous Question) as previous_question
+
+      usecase (Show Flashcards) as show_flashcards
 
       user -- answer_quiz_question
       user -- view_quiz_answer
       user -- skip_quiz_question
+      user -- previous_question
+      user -- show_flashcards
     }
     
     

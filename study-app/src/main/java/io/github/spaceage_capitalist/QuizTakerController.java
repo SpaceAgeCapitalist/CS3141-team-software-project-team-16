@@ -13,6 +13,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import java.util.Properties;
 
 public class QuizTakerController {
 
@@ -28,7 +29,8 @@ public class QuizTakerController {
     /**
      * Called by App after the quiz-taking page is loaded.
      */
-    public void takeQuiz(String spaceName, Quiz quiz) {
+ public void takeQuiz(String spaceName, Quiz quiz) {
+
         this.spaceName = spaceName;
         this.quiz = quiz;
 
@@ -39,15 +41,63 @@ public class QuizTakerController {
         currentQuestionIndex = 0;
 
         for (int i = 0; i < quiz.getQuestions().size(); i++) {
+
             Question question = quiz.getQuestions().get(i);
 
             QuestionCard card = new QuestionCard(question, i + 1);
+
             cards.add(card);
         }
 
+        loadProgress();         // NEW
+
         showCurrentQuestion();
     }
+    private void loadProgress() {
 
+        try {
+
+            Properties p = quiz.loadProgress(spaceName);
+
+            if (p.isEmpty()) {
+                return;
+            }
+
+            int savedCount = Integer.parseInt(
+                p.getProperty("questionCount", "0")
+            );
+
+            if (savedCount != cards.size()) {
+                return;
+            }
+
+            // Restore student responses
+            for (int i = 0; i < cards.size(); i++) {
+
+                String answer = p.getProperty(
+                    "answer." + i, ""
+                );
+
+                cards.get(i).setStudentAnswer(answer);
+            }
+
+            // Restore current question
+            int savedIndex = Integer.parseInt(
+                p.getProperty("currentQuestionIndex", "0")
+            );
+
+            if (savedIndex >= 0 && savedIndex < cards.size()) {
+                currentQuestionIndex = savedIndex;
+            }
+
+        } catch (IOException | IllegalArgumentException ex) {
+
+            Dialogs.error(
+                "Could not load progress: "
+                + ex.getMessage()
+            );
+        }
+    }
     /**
      * Displays only the question at currentQuestionIndex.
      */
@@ -90,26 +140,46 @@ public class QuizTakerController {
      */
     @FXML
     private void saveProgress() {
-        int answeredCount = 0;
 
-        for (int i = 0; i < cards.size(); i++) {
-            QuestionCard card = cards.get(i);
+            int answeredCount = 0;
 
-            boolean answered = card.hasAnswer();
-            card.getQuestion().setAnswered(answered);
+            List<String> answers = new ArrayList<>();
 
-            if (answered) {
-                answeredCount++;
+            for (QuestionCard card : cards) {
+
+                boolean answered = card.hasAnswer();
+
+                card.getQuestion().setAnswered(answered);
+
+                answers.add(card.getStudentAnswer());
+
+                if (answered) {
+                    answeredCount++;
+                }
+            }
+
+            try {
+
+                quiz.saveProgress(
+                    spaceName,
+                    currentQuestionIndex,
+                    answers
+                );
+
+                Dialogs.info(
+                    "Progress successfully saved!\n\n"
+                    + answeredCount + " of " + cards.size()
+                    + " questions answered."
+                );
+
+            } catch (IOException ex) {
+
+                Dialogs.error(
+                    "Could not save progress: "
+                    + ex.getMessage()
+                );
             }
         }
-
-        Dialogs.info(
-            "Progress recorded for this session.\n"
-            + answeredCount + " of " + cards.size()
-            + " questions answered.\n\n"
-            + "Your responses will not be retained after closing the application."
-        );
-    }
 
     /**
      * Grades all questions and displays the result.
@@ -162,6 +232,14 @@ public class QuizTakerController {
             + " out of " + cards.size()
             + "\nScore: " + String.format("%.1f", percentage) + "%"
         );
+        try {
+            quiz.clearProgress(spaceName);
+        } catch (IOException ex) {
+            Dialogs.error(
+                "Could not clear saved progress: "
+                + ex.getMessage()
+            );
+        }
 
         cancelWithoutConfirmation();
     }
@@ -420,6 +498,86 @@ public class QuizTakerController {
                 default:
                     return false;
             }
+        }
+        String getStudentAnswer() {
+
+            switch (question.getType()) {
+
+                case MULTIPLE_CHOICE:
+
+                    for (int i = 0; i < optionButtons.size(); i++) {
+                        if (optionButtons.get(i).isSelected()) {
+                            return String.valueOf(i);
+                        }
+                    }
+
+                    return "";
+
+                case TRUE_FALSE:
+
+                    if (trueButton.isSelected()) {
+                        return "0";
+                    }
+
+                    if (falseButton.isSelected()) {
+                        return "1";
+                    }
+
+                    return "";
+
+                case SHORT_ANSWER:
+
+                    return shortAnswerField.getText();
+
+                default:
+                    return "";
+            }
+        }
+
+        void setStudentAnswer(String answer) {
+
+            switch (question.getType()) {
+
+                case MULTIPLE_CHOICE:
+
+                    multipleChoiceGroup.selectToggle(null);
+
+                    try {
+                        int index = Integer.parseInt(answer);
+
+                        if (index >= 0 && index < optionButtons.size()) {
+                            optionButtons.get(index).setSelected(true);
+                        }
+
+                    } catch (NumberFormatException e) {
+                        // No valid saved answer
+                    }
+
+                    break;
+
+                case TRUE_FALSE:
+
+                    trueFalseGroup.selectToggle(null);
+
+                    if (answer.equals("0")) {
+                        trueButton.setSelected(true);
+                    } else if (answer.equals("1")) {
+                        falseButton.setSelected(true);
+                    }
+
+                    break;
+
+                case SHORT_ANSWER:
+
+                    shortAnswerField.setText(answer);
+
+                    break;
+
+                default:
+                    break;
+            }
+
+            question.setAnswered(hasAnswer());
         }
     }
 }
