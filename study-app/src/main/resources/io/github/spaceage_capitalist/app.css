@@ -1,0 +1,27 @@
+/* The hamburger side panel follows the light/dark theme */
+.side-panel {
+    -fx-background-color: derive(-fx-base, -5%);
+}
+
+/* Colored study space buttons. Dark text on soft colors stays readable in both themes. */
+.space-color {
+    -fx-text-fill: #1a1a1a;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-border-color: rgba(0, 0, 0, 0.25);
+}
+
+.space-blue   { -fx-background-color: #bbdefb; }
+.space-blue:hover   { -fx-background-color: #90caf9; }
+
+.space-red    { -fx-background-color: #ffcdd2; }
+.space-red:hover    { -fx-background-color: #ef9a9a; }
+
+.space-green  { -fx-background-color: #c8e6c9; }
+.space-green:hover  { -fx-background-color: #a5d6a7; }
+
+.space-yellow { -fx-background-color: #fff9c4; }
+.space-yellow:hover { -fx-background-color: #fff176; }
+
+.space-orange { -fx-background-color: #ffe0b2; }
+.space-orange:hover { -fx-background-color: #ffcc80; }

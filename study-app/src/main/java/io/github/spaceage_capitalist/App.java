@@ -8,6 +8,9 @@ import javafx.stage.Stage;
 
 import java.io.IOException;
 
+import com.jfoenix.controls.JFXHamburger;
+import javafx.scene.Node;
+
 public class App extends Application {
 
     private static Scene scene;
@@ -17,9 +20,51 @@ public class App extends Application {
     public void start(Stage primaryStage) throws IOException {
         stage = primaryStage;
         scene = new Scene(loadFXML("primary"), 640, 480);
+
+        scene = new Scene(loadFXML("primary"), 640, 480);//new for UI update
+        scene.getStylesheets().add(App.class.getResource("app.css").toExternalForm());
+
+        // Whenever the app switches to a new page, color its hamburger icon for the current theme
+        scene.rootProperty().addListener((obs, oldRoot, newRoot) -> styleHamburgers(newRoot));
+
+        applyTheme();
+
         stage.setTitle("Study App");
         stage.setScene(scene);
         stage.show();
+    }
+
+    /** this turns the dark stylesheet on or off to match the saved theme */
+    static void applyTheme() {
+        String dark = App.class.getResource("dark.css").toExternalForm();
+        scene.getStylesheets().remove(dark);
+        if (AppSettings.isDarkTheme()) {
+            scene.getStylesheets().add(dark);
+        }
+
+        styleHamburgers(scene.getRoot());
+    }
+
+    /**
+     * this makes the hamburger menu icon (as well as X form) white in the dark theme so it stands out
+     * In the light theme the inline color is cleared, so the icon goes back to its default
+     */
+    private static void styleHamburgers(Node node) {
+        if (node instanceof JFXHamburger) {
+            String style = AppSettings.isDarkTheme()
+                    ? "-fx-background-color: white; -fx-stroke: white;"
+                    : "";
+
+            for (Node line : ((JFXHamburger) node).getChildren()) {
+                line.setStyle(style);}
+            return;
+        }
+        
+        if (node instanceof Parent) {
+            for (Node child : ((Parent) node).getChildrenUnmodifiable()) {
+                styleHamburgers(child);
+            }
+        }
     }
 
     static void setRoot(String fxml, String title) throws IOException {
