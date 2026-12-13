@@ -64,8 +64,7 @@
          <Button text="Create StudySpace"
                maxWidth="Infinity"
                onAction="#createSpace" />
-<<<<<<< HEAD
-
+         
          <!-- favorites menu -->
          <TitledPane text="Favorites" expanded="false" maxWidth="Infinity">
             <content>
@@ -73,9 +72,6 @@
             </content>
          </TitledPane>
 
-=======
-         
->>>>>>> origin/main
          <Region VBox.vgrow="ALWAYS" />
 
          <!--New for UI update-->

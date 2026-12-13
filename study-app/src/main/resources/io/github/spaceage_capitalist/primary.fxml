@@ -65,6 +65,13 @@
                maxWidth="Infinity"
                onAction="#createSpace" />
          
+         <!-- favorites menu -->
+         <TitledPane text="Favorites" expanded="false" maxWidth="Infinity">
+            <content>
+               <VBox fx:id="favoritesContainer" spacing="5.0" minHeight="30.0" />
+            </content>
+         </TitledPane>
+
          <Region VBox.vgrow="ALWAYS" />
 
          <!--New for UI update-->
